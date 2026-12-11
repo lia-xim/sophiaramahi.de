@@ -78,17 +78,23 @@ const turnstileSiteKey = process.env.PUBLIC_TURNSTILE_SITE_KEY ?? import.meta.en
             <span class="kn-field__count" id="message-count" data-kn-count aria-live="polite">0 / {contactLimits.message.max}</span>
           </div>
 
-          {/* Honeypot: für Menschen unsichtbar und nicht fokussierbar */}
+          {/* Mehrere plausible Honeypots: für Menschen unsichtbar und nicht fokussierbar. */}
           <div class="kn-hp" aria-hidden="true">
             <label for="firma">Firma</label>
             <input id="firma" name="firma" type="text" tabindex="-1" autocomplete="off" />
+            <label for="website">Website</label>
+            <input id="website" name="website" type="url" tabindex="-1" autocomplete="off" />
+            <label for="phoneNumber">Telefonnummer</label>
+            <input id="phoneNumber" name="phoneNumber" type="tel" tabindex="-1" autocomplete="off" />
+            <label for="addressLine">Straße und Hausnummer</label>
+            <input id="addressLine" name="addressLine" type="text" tabindex="-1" autocomplete="off" />
           </div>
           <input type="hidden" name="ts" value="" />
           <input type="hidden" name="submissionId" value="" />
 
           <div class="kn-actions">
             <div data-kn-turnstile data-sitekey={turnstileSiteKey} style="width:100%;flex-basis:100%;min-height:65px"></div>
-            <button class="cine-btn" type="submit" data-kn-submit>Anfrage senden</button>
+            <button class="cine-btn" type="submit" data-kn-submit disabled>Anfrage senden</button>
             <p class="kn-status" data-kn-status role="status" aria-live="polite" tabindex="-1"></p>
           </div>
           <noscript><p class="kn-status">Für den sicheren Formularversand aktivieren Sie bitte JavaScript oder schreiben Sie direkt an <a href={`mailto:${site.email}`}>{site.email}</a>.</p></noscript>

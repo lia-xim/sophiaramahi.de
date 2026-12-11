@@ -10,6 +10,9 @@ const validData = {
   project: "Videoproduktion",
   message: "Das ist eine ausreichend lange und konkrete Projektanfrage.",
   firma: "",
+  website: "",
+  phoneNumber: "",
+  addressLine: "",
   ts: String(now - 10_000),
   submissionId,
   "cf-turnstile-response": "valid-test-token",
@@ -59,7 +62,7 @@ test("validiert und sendet eine Anfrage genau einmal mit Idempotency-Key", async
   assert.equal(payload.to[0], "info@sophiaramahi.de");
 });
 
-test("beantwortet Honeypot und zu schnelle Eingaben still ohne Versand", async () => {
+test("beantwortet alle Honeypots und ungültige Zeitnachweise still ohne Versand", async () => {
   let sends = 0;
   const dependencies = {
     now: () => now,
@@ -70,10 +73,24 @@ test("beantwortet Honeypot und zu schnelle Eingaben still ohne Versand", async (
       return new Response(null, { status: 200 });
     },
   };
-  const honeypot = await handleContactRequest(request({ firma: "Spambots GmbH" }), dependencies);
+  const traps = [
+    { firma: "Spambots GmbH" },
+    { website: "https://spam.example" },
+    { phoneNumber: "+49 000 000000" },
+    { addressLine: "Botstraße 1" },
+  ];
+  for (const trap of traps) {
+    const honeypot = await handleContactRequest(request(trap), dependencies);
+    assert.equal(honeypot.status, 200);
+  }
   const tooFast = await handleContactRequest(request({ ts: String(now - 500) }), dependencies);
-  assert.equal(honeypot.status, 200);
+  const missingTimestamp = await handleContactRequest(request({ ts: "" }), dependencies);
+  const missingSubmissionId = await handleContactRequest(request({ submissionId: "" }), dependencies);
+  const expired = await handleContactRequest(request({ ts: String(now - 24 * 60 * 60 * 1000 - 1) }), dependencies);
   assert.equal(tooFast.status, 200);
+  assert.equal(missingTimestamp.status, 200);
+  assert.equal(missingSubmissionId.status, 200);
+  assert.equal(expired.status, 200);
   assert.equal(sends, 0);
 });
 

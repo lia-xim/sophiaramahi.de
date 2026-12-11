@@ -57,6 +57,10 @@ if (form) {
     observer.observe(widget);
   }
 
+  // Ohne die clientseitig erzeugten Nachweise akzeptiert der Endpoint den
+  // Request absichtlich nur als Bot-Scheinerfolg und versendet keine E-Mail.
+  if (ts?.value && submissionId?.value) submit?.removeAttribute("disabled");
+
   const updateCount = () => {
     if (!message || !counter) return;
     counter.textContent = `${message.value.length} / ${message.maxLength}`;

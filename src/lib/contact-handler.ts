@@ -6,8 +6,20 @@ const MAX_REQUEST_BYTES = 16_000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX = 5;
 const RATE_RETRY_SECONDS = Math.ceil(RATE_WINDOW_MS / 1000);
+const MIN_FORM_AGE_MS = 4_000;
+const MAX_FORM_AGE_MS = 24 * 60 * 60 * 1000;
 const ALLOWED_CONTENT_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data"];
-const ALLOWED_FIELDS = new Set(["name", "email", "project", "message", "firma", "ts", "submissionId", "cf-turnstile-response"]);
+const HONEYPOT_FIELDS = ["firma", "website", "phoneNumber", "addressLine"] as const;
+const ALLOWED_FIELDS = new Set([
+  "name",
+  "email",
+  "project",
+  "message",
+  ...HONEYPOT_FIELDS,
+  "ts",
+  "submissionId",
+  "cf-turnstile-response",
+]);
 const rateLog = new Map<string, number[]>();
 
 type ContactHandlerDependencies = {
@@ -119,20 +131,25 @@ export async function handleContactRequest(
   }
   if (!hasSafeShape(data)) return invalid();
 
-  // Bots sollen nicht erfahren, welche Falle ausgelöst hat.
-  if (clean(data.get("firma"))) return success();
+  // Bots sollen weder erfahren, welche Falle ausgelöst hat, noch ob ihre
+  // Nachricht tatsächlich versendet wurde.
+  if (HONEYPOT_FIELDS.some((field) => clean(data.get(field)))) return success();
 
   const startedAt = Number(clean(data.get("ts")));
-  if (Number.isFinite(startedAt) && startedAt > 0) {
-    const elapsed = now - startedAt;
-    if (elapsed >= 0 && elapsed < 3_000) return success();
-  }
+  const suppliedSubmissionId = clean(data.get("submissionId"));
+  const elapsed = now - startedAt;
+  if (
+    !Number.isFinite(startedAt) ||
+    startedAt <= 0 ||
+    !isUuid(suppliedSubmissionId) ||
+    elapsed < MIN_FORM_AGE_MS ||
+    elapsed > MAX_FORM_AGE_MS
+  ) return success();
 
   const name = clean(data.get("name"));
   const email = clean(data.get("email"));
   const topic = clean(data.get("project"));
   const message = clean(data.get("message"), true);
-  const suppliedSubmissionId = clean(data.get("submissionId"));
 
   if (
     name.length < contactLimits.name.min ||
@@ -140,8 +157,7 @@ export async function handleContactRequest(
     !isEmail(email) ||
     !(contactTopics as readonly string[]).includes(topic) ||
     message.length < contactLimits.message.min ||
-    message.length > contactLimits.message.max ||
-    (suppliedSubmissionId && !isUuid(suppliedSubmissionId))
+    message.length > contactLimits.message.max
   ) {
     return invalid();
   }
@@ -158,7 +174,7 @@ export async function handleContactRequest(
   const from = getEnv("CONTACT_FROM") ?? "Sophia Ramahi Website <onboarding@resend.dev>";
   if (!apiKey) return unavailable(503);
 
-  const submissionId = suppliedSubmissionId || crypto.randomUUID();
+  const submissionId = suppliedSubmissionId;
   const text = [
     "Neue Projektanfrage über sophiaramahi.de",
     "",
